@@ -6,17 +6,27 @@ from typing import Any
 
 import pytest
 
-from pytest_semantic_assert.backends.base import NLIBackend
+from pytest_semantic_assert.backends.base import (
+    JudgeVerdict,
+    LLMJudgeBackend,
+    NLIBackend,
+    SystemOneBackend,
+)
+from pytest_semantic_assert.backends.llm_judge import HTTPLLMJudgeBackend
 from pytest_semantic_assert.backends.nli import CrossEncoderNLIBackend
+from pytest_semantic_assert.backends.system_one import HTTPSystemOneBackend
 from pytest_semantic_assert.cache import VerdictCache
 from pytest_semantic_assert.config import Configuration
 from pytest_semantic_assert.embeddings import EmbeddingManager
+from pytest_semantic_assert.engine import SemanticEngine
 from pytest_semantic_assert.reporting import SemanticReporter
 
 # Global session-scoped managers
 _embedding_manager: EmbeddingManager | None = None
 _config: Configuration | None = None
 _nli_backend: NLIBackend | None = None
+_system_one_backend: SystemOneBackend | None = None
+_llm_judge_backend: LLMJudgeBackend | None = None
 _verdict_cache: VerdictCache | None = None
 _reporter: SemanticReporter | None = None
 
@@ -273,7 +283,8 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 def pytest_configure(config: pytest.Config) -> None:
     """Configure plugin, register markers, and validate settings."""
-    global _config, _embedding_manager, _nli_backend, _verdict_cache, _reporter
+    global _config, _embedding_manager, _nli_backend, _system_one_backend
+    global _llm_judge_backend, _verdict_cache, _reporter
 
     _config = Configuration.from_pytest_config(config)
     _config.validate()
@@ -281,6 +292,8 @@ def pytest_configure(config: pytest.Config) -> None:
     # Reset session-scoped caches/reporters when reconfiguring a new session
     _embedding_manager = None
     _nli_backend = None
+    _system_one_backend = None
+    _llm_judge_backend = None
     _verdict_cache = VerdictCache(
         cache_dir=_config.cache_dir,
         enabled=_config.cache_enabled,
@@ -352,6 +365,42 @@ def get_nli_backend(config: pytest.Config) -> NLIBackend:
     return _nli_backend
 
 
+def get_system_one_backend(config: pytest.Config) -> SystemOneBackend:
+    """Get or create session-scoped Jev / System One backend."""
+    global _system_one_backend, _config
+
+    if _system_one_backend is None:
+        if _config is None:
+            _config = Configuration.from_pytest_config(config)
+        _system_one_backend = HTTPSystemOneBackend(
+            provider=_config.jev_provider,
+            model=_config.jev_model,
+            base_url=_config.jev_base_url,
+            api_key_env=_config.jev_api_key_env,
+            cache=get_verdict_cache(config),
+        )
+
+    return _system_one_backend
+
+
+def get_llm_judge_backend(config: pytest.Config) -> LLMJudgeBackend:
+    """Get or create session-scoped System Two LLM judge backend."""
+    global _llm_judge_backend, _config
+
+    if _llm_judge_backend is None:
+        if _config is None:
+            _config = Configuration.from_pytest_config(config)
+        _llm_judge_backend = HTTPLLMJudgeBackend(
+            provider=_config.llm_provider,
+            model=_config.llm_model,
+            base_url=_config.llm_base_url,
+            api_key_env=_config.llm_api_key_env,
+            cache=get_verdict_cache(config),
+        )
+
+    return _llm_judge_backend
+
+
 def get_reporter(config: pytest.Config) -> SemanticReporter:
     """Get or create session-scoped SemanticReporter."""
     global _reporter, _config
@@ -369,7 +418,7 @@ def get_reporter(config: pytest.Config) -> SemanticReporter:
 
 
 class SemanticFixture:
-    """Pytest fixture facade providing session-aware semantic assertions and telemetry."""
+    """Pytest fixture facade providing 4-tier semantic & agentic assertions."""
 
     def __init__(
         self,
@@ -378,12 +427,45 @@ class SemanticFixture:
         nli_backend: NLIBackend,
         reporter: SemanticReporter,
         test_id: str,
+        system_one: SystemOneBackend | None = None,
+        llm_judge: LLMJudgeBackend | None = None,
     ) -> None:
         self.config = config
         self.embedding_manager = embedding_manager
         self.nli_backend = nli_backend
         self.reporter = reporter
         self.test_id = test_id
+        self.system_one = system_one
+        self.llm_judge = llm_judge
+        self.engine = SemanticEngine(
+            config=config,
+            embedding_manager=embedding_manager,
+            nli_backend=nli_backend,
+            reporter=reporter,
+            test_id=test_id,
+            system_one=system_one,
+            llm_judge=llm_judge,
+        )
+
+    def with_backends(
+        self,
+        *,
+        embedding_manager: EmbeddingManager | None = None,
+        nli_backend: NLIBackend | None = None,
+        system_one: SystemOneBackend | None = None,
+        llm_judge: LLMJudgeBackend | None = None,
+        config: Configuration | None = None,
+    ) -> SemanticFixture:
+        """Return a derived fixture instance using overridden backends or config."""
+        return SemanticFixture(
+            config=config or self.config,
+            embedding_manager=embedding_manager or self.embedding_manager,
+            nli_backend=nli_backend or self.nli_backend,
+            reporter=self.reporter,
+            test_id=self.test_id,
+            system_one=system_one if system_one is not None else self.system_one,
+            llm_judge=llm_judge if llm_judge is not None else self.llm_judge,
+        )
 
     def assert_similar(
         self,
@@ -505,6 +587,124 @@ class SemanticFixture:
             test_id=self.test_id,
         )
 
+    # --- Tier 3 (Jev / System One) & Tier 4 (LLM / System Two) methods ---
+
+    def expect(
+        self,
+        actual: str,
+        *,
+        holds: list[str] | None = None,
+        lacks: list[str] | None = None,
+        context: Any = None,
+        pass_threshold: float = 0.80,
+        fail_threshold: float = 0.20,
+    ) -> dict[str, float]:
+        """Evaluate batched `holds`/`lacks` claims in ONE System One request."""
+        return self.engine.expect(
+            actual,
+            holds=holds,
+            lacks=lacks,
+            context=context,
+            pass_threshold=pass_threshold,
+            fail_threshold=fail_threshold,
+        )
+
+    def holds(
+        self,
+        actual: str,
+        claim: str,
+        *,
+        context: Any = None,
+        threshold: float = 0.80,
+    ) -> float:
+        """Assert a single claim holds for `actual` via System One."""
+        return self.engine.holds(actual, claim, context=context, threshold=threshold)
+
+    def lacks(
+        self,
+        actual: str,
+        claim: str,
+        *,
+        context: Any = None,
+        threshold: float = 0.20,
+    ) -> float:
+        """Assert `actual` does NOT satisfy `claim` via System One."""
+        return self.engine.lacks(actual, claim, context=context, threshold=threshold)
+
+    def assert_choice(
+        self,
+        actual: str,
+        question: str,
+        options: list[str] | dict[str, str | None],
+        expected: str,
+        *,
+        context: Any = None,
+        min_confidence: float = 0.60,
+    ) -> str:
+        """Assert System One discrete classification matches `expected`."""
+        return self.engine.assert_choice(
+            actual,
+            question,
+            options,
+            expected,
+            context=context,
+            min_confidence=min_confidence,
+        )
+
+    def assert_score(
+        self,
+        actual: str,
+        question: str,
+        levels: list[str],
+        min_score: float,
+        *,
+        context: Any = None,
+        min_confidence: float = 0.50,
+    ) -> float:
+        """Assert System One ordered rubric score meets `min_score`."""
+        return self.engine.assert_score(
+            actual,
+            question,
+            levels,
+            min_score,
+            context=context,
+            min_confidence=min_confidence,
+        )
+
+    def assert_rubric(
+        self,
+        actual: str,
+        criterion: str,
+        *,
+        steps: list[str] | None = None,
+        min_score: float = 0.80,
+        context: Any = None,
+    ) -> JudgeVerdict:
+        """Evaluate `actual` against an open-ended rubric using System Two LLM judge."""
+        return self.engine.assert_rubric(
+            actual,
+            criterion,
+            steps=steps,
+            min_score=min_score,
+            context=context,
+        )
+
+    def assert_grounded(
+        self,
+        actual: str,
+        evidence: str | list[str],
+        *,
+        mode: str = "hybrid",
+        pass_threshold: float = 0.75,
+    ) -> dict[str, float]:
+        """Verify claims in `actual` are grounded in `evidence` (hybrid LLM+Jev or local)."""
+        return self.engine.assert_grounded(
+            actual,
+            evidence,
+            mode=mode,
+            pass_threshold=pass_threshold,
+        )
+
 
 @pytest.fixture
 def semantic(request: pytest.FixtureRequest) -> SemanticFixture:
@@ -512,6 +712,8 @@ def semantic(request: pytest.FixtureRequest) -> SemanticFixture:
     cfg = get_config(request.config)
     manager = get_embedding_manager(request.config)
     nli = get_nli_backend(request.config)
+    system_one = get_system_one_backend(request.config)
+    llm_judge = get_llm_judge_backend(request.config)
     reporter = get_reporter(request.config)
     return SemanticFixture(
         config=cfg,
@@ -519,6 +721,8 @@ def semantic(request: pytest.FixtureRequest) -> SemanticFixture:
         nli_backend=nli,
         reporter=reporter,
         test_id=request.node.nodeid,
+        system_one=system_one,
+        llm_judge=llm_judge,
     )
 
 
