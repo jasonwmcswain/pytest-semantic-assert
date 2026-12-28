@@ -107,9 +107,7 @@ class EmbeddingManager:
         embedding, _ = self.get_embedding_with_meta(text)
         return embedding
 
-    def get_embeddings_batch(
-        self, texts: list[str]
-    ) -> tuple[list[npt.NDArray[np.float32]], int]:
+    def get_embeddings_batch(self, texts: list[str]) -> tuple[list[npt.NDArray[np.float32]], int]:
         """Get embeddings for a batch of texts, encoding only cache misses in one pass.
 
         Args:
@@ -147,8 +145,7 @@ class EmbeddingManager:
         if uncached_texts:
             if self.backend is not None:
                 computed_list = [
-                    np.asarray(vec, dtype=np.float32)
-                    for vec in self.backend.encode(uncached_texts)
+                    np.asarray(vec, dtype=np.float32) for vec in self.backend.encode(uncached_texts)
                 ]
             else:
                 if not self.model_loaded:

@@ -188,8 +188,8 @@ jobs:
           echo "Creating simple test file..."
           cat > test_install.py << 'EOF'
           def test_plugin_installed():
-              from pytest_semantic_assert import assert_semantic
-              assert True
+              from pytest_semantic_assert import assert_semantically_similar
+              assert callable(assert_semantically_similar)
           EOF
 
       - name: Run test with plugin

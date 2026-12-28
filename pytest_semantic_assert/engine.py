@@ -180,12 +180,8 @@ class SemanticEngine:
             p = ans.noul if ans is not None else 0.5
             probs[qid] = p
 
-            is_uncertain = (
-                self.config.jev_uncertain_low < p < self.config.jev_uncertain_high
-                and (
-                    (kind == "holds" and p < pass_threshold)
-                    or (kind == "lacks" and p > fail_threshold)
-                )
+            is_uncertain = self.config.jev_uncertain_low < p < self.config.jev_uncertain_high and (
+                (kind == "holds" and p < pass_threshold) or (kind == "lacks" and p > fail_threshold)
             )
 
             if is_uncertain:
@@ -209,7 +205,7 @@ class SemanticEngine:
                     )
                     if not verdict.passed:
                         failures.append(
-                            f"  - [{kind}] \"{claim}\" FAILED after System Two escalation "
+                            f'  - [{kind}] "{claim}" FAILED after System Two escalation '
                             f"(Jev p={p:.2f}, LLM score={verdict.score:.2f}): {verdict.rationale}"
                         )
                     continue
@@ -239,7 +235,9 @@ class SemanticEngine:
         latency_ms = (time.perf_counter() - start) * 1000.0
         min_hold_p = min(
             (probs[qid] for qid, kind, _ in claim_meta if kind == "holds"),
-            default=min((1.0 - probs[qid] for qid, kind, _ in claim_meta if kind == "lacks"), default=1.0),
+            default=min(
+                (1.0 - probs[qid] for qid, kind, _ in claim_meta if kind == "lacks"), default=1.0
+            ),
         )
         self.reporter.record(
             AssertionRecord(

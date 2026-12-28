@@ -242,7 +242,9 @@ class TestMultiprocessingConcurrency:
         """Test multiple processes running assertions simultaneously."""
         # Use multiprocessing to run assertions in parallel
         # This simulates pytest-xdist behavior
-        with ProcessPoolExecutor(max_workers=4, mp_context=multiprocessing.get_context("spawn")) as executor:
+        with ProcessPoolExecutor(
+            max_workers=4, mp_context=multiprocessing.get_context("spawn")
+        ) as executor:
             results = list(executor.map(_mp_run_assertion, range(12)))
 
         # All assertions should pass
@@ -252,7 +254,9 @@ class TestMultiprocessingConcurrency:
         """Test multiple processes writing to cache simultaneously."""
         # Run 8 processes writing concurrently
         args = [(i, str(tmp_path)) for i in range(8)]
-        with ProcessPoolExecutor(max_workers=4, mp_context=multiprocessing.get_context("spawn")) as executor:
+        with ProcessPoolExecutor(
+            max_workers=4, mp_context=multiprocessing.get_context("spawn")
+        ) as executor:
             results = list(executor.map(_mp_write_and_verify, args))
 
         # All writes should succeed
@@ -268,7 +272,9 @@ class TestMultiprocessingConcurrency:
         """Test that file locking prevents cache corruption under heavy load."""
         # Run 6 processes hammering the cache with same keys
         args = [(i, str(tmp_path)) for i in range(6)]
-        with ProcessPoolExecutor(max_workers=6, mp_context=multiprocessing.get_context("spawn")) as executor:
+        with ProcessPoolExecutor(
+            max_workers=6, mp_context=multiprocessing.get_context("spawn")
+        ) as executor:
             write_counts = list(executor.map(_mp_stress_cache, args))
 
         # All processes should complete successfully
@@ -337,7 +343,9 @@ class TestPytestXdistSimulation:
         # Simulate 4 pytest-xdist workers
         args = [(i, str(tmp_path)) for i in range(4)]
 
-        with ProcessPoolExecutor(max_workers=4, mp_context=multiprocessing.get_context("spawn")) as executor:
+        with ProcessPoolExecutor(
+            max_workers=4, mp_context=multiprocessing.get_context("spawn")
+        ) as executor:
             worker_results = list(executor.map(_mp_worker_test_suite, args))
 
         # All tests should pass
@@ -352,7 +360,9 @@ class TestPytestXdistSimulation:
         # Run 8 workers with 20 tests each (160 total)
         args = [(i, str(tmp_path), 20) for i in range(8)]
 
-        with ProcessPoolExecutor(max_workers=8, mp_context=multiprocessing.get_context("spawn")) as executor:
+        with ProcessPoolExecutor(
+            max_workers=8, mp_context=multiprocessing.get_context("spawn")
+        ) as executor:
             counts = list(executor.map(_mp_worker, args))
 
         # Should have completed all tests

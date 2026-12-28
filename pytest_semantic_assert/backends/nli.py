@@ -23,10 +23,14 @@ def _softmax(values: list[float]) -> list[float]:
     return [e / total for e in exps]
 
 
-def _extract_nli_probs(raw_scores: list[float], id2label: dict[int, str] | None) -> tuple[float, float, float]:
+def _extract_nli_probs(
+    raw_scores: list[float], id2label: dict[int, str] | None
+) -> tuple[float, float, float]:
     """Map raw logits/scores to (entailment, neutral, contradiction) probabilities."""
     if len(raw_scores) < 3:
-        raise ValueError(f"Expected 3 NLI logits (contradiction/entailment/neutral), got {len(raw_scores)}")
+        raise ValueError(
+            f"Expected 3 NLI logits (contradiction/entailment/neutral), got {len(raw_scores)}"
+        )
 
     probs = _softmax(raw_scores[:3])
 

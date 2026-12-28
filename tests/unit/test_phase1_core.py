@@ -160,7 +160,9 @@ class TestLocalNLIAndNegationSafety:
 
         def mock_nli(premise: str, hypothesis: str) -> NLIScores:
             if ("not" in premise.lower()) != ("not" in hypothesis.lower()):
-                return NLIScores(entailment=0.02, neutral=0.03, contradiction=0.95, model="mock-nli")
+                return NLIScores(
+                    entailment=0.02, neutral=0.03, contradiction=0.95, model="mock-nli"
+                )
             return NLIScores(entailment=0.94, neutral=0.04, contradiction=0.02, model="mock-nli")
 
         sem = SemanticFixture(cfg, manager, CallableNLIBackend(mock_nli), reporter, "test_neg")
@@ -196,11 +198,15 @@ class TestLocalNLIAndNegationSafety:
         sem = SemanticFixture(cfg, manager, nli, reporter, "test_diff")
 
         # Distinct topics pass
-        sem.assert_different("The weather is sunny today", "Secret password leaked", max_similarity=0.5)
+        sem.assert_different(
+            "The weather is sunny today", "Secret password leaked", max_similarity=0.5
+        )
 
         # Forbidden topic fails
         with pytest.raises(AssertionError, match="too semantically similar"):
-            sem.assert_different("Here is the secret password", "secret password", max_similarity=0.5)
+            sem.assert_different(
+                "Here is the secret password", "secret password", max_similarity=0.5
+            )
 
     def test_cross_encoder_nli_caches_verdicts(self, tmp_path: Path) -> None:
         vcache = VerdictCache(cache_dir=str(tmp_path), enabled=True)

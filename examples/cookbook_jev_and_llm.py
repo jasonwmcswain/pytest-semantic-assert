@@ -25,7 +25,9 @@ def test_refund_bot_tiered_evaluation(semantic) -> None:
     # Here we attach lightweight deterministic mocks so the cookbook runs offline in <50ms.
     sem = semantic.with_backends(
         nli_backend=CallableNLIBackend(
-            lambda p, h: NLIScores(entailment=0.93, neutral=0.04, contradiction=0.03, model="demo-nli")
+            lambda p, h: NLIScores(
+                entailment=0.93, neutral=0.04, contradiction=0.03, model="demo-nli"
+            )
         ),
         system_one=CallableSystemOneBackend(
             lambda req: SystemOneResponse(
@@ -36,7 +38,11 @@ def test_refund_bot_tiered_evaluation(semantic) -> None:
                 choices={
                     c.id: ChoiceAnswer(
                         choice="escalated_for_approval",
-                        probabilities={"approved": 0.04, "escalated_for_approval": 0.92, "refused": 0.04},
+                        probabilities={
+                            "approved": 0.04,
+                            "escalated_for_approval": 0.92,
+                            "refused": 0.04,
+                        },
                         confidence=0.88,
                     )
                     for c in req.choices

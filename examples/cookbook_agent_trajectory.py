@@ -15,7 +15,9 @@ def test_agent_structured_output_and_trajectory(semantic) -> None:
     """Validate tool-call ordering, loop prevention, semantic args, and groundedness."""
     sem = semantic.with_backends(
         nli_backend=CallableNLIBackend(
-            lambda p, h: NLIScores(entailment=0.90, neutral=0.06, contradiction=0.04, model="demo-nli")
+            lambda p, h: NLIScores(
+                entailment=0.90, neutral=0.06, contradiction=0.04, model="demo-nli"
+            )
         )
     )
 
@@ -32,7 +34,9 @@ def test_agent_structured_output_and_trajectory(semantic) -> None:
         },
     ]
 
-    final_reply = "I have submitted your order #4821 refund for manager approval under ticket MGR-902."
+    final_reply = (
+        "I have submitted your order #4821 refund for manager approval under ticket MGR-902."
+    )
 
     # 1. Mixed exact + semantic JSON assertion
     sem.assert_json(

@@ -172,15 +172,13 @@ class VerdictCache:
             return
         with self._connect() as conn:
             conn.execute("PRAGMA journal_mode=WAL")
-            conn.execute(
-                """
+            conn.execute("""
                 CREATE TABLE IF NOT EXISTS verdicts (
                     cache_key TEXT PRIMARY KEY,
                     namespace TEXT NOT NULL,
                     payload TEXT NOT NULL
                 )
-                """
-            )
+                """)
             conn.commit()
 
     def _connect(self) -> sqlite3.Connection:

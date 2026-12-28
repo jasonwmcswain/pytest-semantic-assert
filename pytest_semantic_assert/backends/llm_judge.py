@@ -326,9 +326,7 @@ class HTTPLLMJudgeBackend:
         if self.provider == "anthropic":
             content_blocks = data.get("content", [])
             text = "".join(
-                str(block.get("text", ""))
-                for block in content_blocks
-                if isinstance(block, dict)
+                str(block.get("text", "")) for block in content_blocks if isinstance(block, dict)
             )
             usage = data.get("usage", {})
             in_tok = int(usage.get("input_tokens", 0))
@@ -483,7 +481,11 @@ class HTTPLLMJudgeBackend:
         raw_text, _, _, _ = self._complete(sys_p, text)
         parsed = _extract_json_object(raw_text)
         raw_claims = parsed.get("claims", [])
-        claims = [str(c).strip() for c in raw_claims if str(c).strip()] if isinstance(raw_claims, list) else []
+        claims = (
+            [str(c).strip() for c in raw_claims if str(c).strip()]
+            if isinstance(raw_claims, list)
+            else []
+        )
         if not claims:
             claims = _split_claims_deterministic(text)
 

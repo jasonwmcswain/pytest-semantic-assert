@@ -21,7 +21,18 @@ from pytest_semantic_assert.reporting import SemanticReporter
 
 
 class _KeywordEmbeddingBackend:
-    VOCAB = ["policy", "approved", "refund", "order", "weather", "sunny", "database", "secret", "done", "success"]
+    VOCAB = [
+        "policy",
+        "approved",
+        "refund",
+        "order",
+        "weather",
+        "sunny",
+        "database",
+        "secret",
+        "done",
+        "success",
+    ]
 
     @property
     def model_name(self) -> str:
@@ -29,7 +40,9 @@ class _KeywordEmbeddingBackend:
 
     def encode(self, texts: list[str]) -> list[np.ndarray]:
         return [
-            np.array([1.0 if w in t.lower() else 0.0 for w in self.VOCAB] + [0.05], dtype=np.float32)
+            np.array(
+                [1.0 if w in t.lower() else 0.0 for w in self.VOCAB] + [0.05], dtype=np.float32
+            )
             for t in texts
         ]
 
@@ -116,7 +129,11 @@ class TestMatchersAndSemanticJSON:
         with pytest.raises(AssertionError, match=r"\$\.amount"):
             sem.assert_json(
                 {"status": "approved", "amount": 99.00, "reason": "Refund policy approved"},
-                {"status": "approved", "amount": 42.50, "reason": sem.like("Refund policy approved")},
+                {
+                    "status": "approved",
+                    "amount": 42.50,
+                    "reason": sem.like("Refund policy approved"),
+                },
             )
 
 

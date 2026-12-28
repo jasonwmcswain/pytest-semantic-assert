@@ -25,7 +25,18 @@ from pytest_semantic_assert.reporting import SemanticReporter
 
 
 def _make_keyword_backend() -> CallableEmbeddingBackend:
-    vocab = ["refund", "approved", "order", "policy", "weather", "sunny", "rain", "storm", "hello", "goodbye"]
+    vocab = [
+        "refund",
+        "approved",
+        "order",
+        "policy",
+        "weather",
+        "sunny",
+        "rain",
+        "storm",
+        "hello",
+        "goodbye",
+    ]
 
     def _encode(texts: list[str]) -> list[np.ndarray]:
         return [

@@ -276,9 +276,7 @@ def assert_semantic_json(
 
         if isinstance(exp, dict):
             if not isinstance(act, dict):
-                mismatches.append(
-                    f"  - {path}: expected dict, got {type(act).__name__} ({act!r})"
-                )
+                mismatches.append(f"  - {path}: expected dict, got {type(act).__name__} ({act!r})")
                 return
             for k, exp_v in exp.items():
                 child_path = f"{path}.{k}"
@@ -290,14 +288,10 @@ def assert_semantic_json(
 
         if isinstance(exp, list):
             if not isinstance(act, list):
-                mismatches.append(
-                    f"  - {path}: expected list, got {type(act).__name__} ({act!r})"
-                )
+                mismatches.append(f"  - {path}: expected list, got {type(act).__name__} ({act!r})")
                 return
             if len(act) != len(exp):
-                mismatches.append(
-                    f"  - {path}: expected list length {len(exp)}, got {len(act)}"
-                )
+                mismatches.append(f"  - {path}: expected list length {len(exp)}, got {len(act)}")
                 return
             for idx, (act_item, exp_item) in enumerate(zip(act, exp)):
                 _walk(act_item, exp_item, f"{path}[{idx}]", key_name=None)

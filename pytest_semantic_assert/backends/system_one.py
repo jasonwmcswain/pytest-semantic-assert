@@ -334,11 +334,7 @@ class HTTPSystemOneBackend:
         cost_usd = (
             float(usage["cost_usd"])
             if isinstance(usage, dict) and "cost_usd" in usage
-            else (
-                0.0
-                if self.provider == "http"
-                else input_tokens * _JEV_USD_PER_INPUT_TOKEN
-            )
+            else (0.0 if self.provider == "http" else input_tokens * _JEV_USD_PER_INPUT_TOKEN)
         )
 
         response = _parse_response(

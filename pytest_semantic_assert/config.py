@@ -148,9 +148,7 @@ class Configuration:
             config, "semantic_assert_nli_model", "cross-encoder/nli-deberta-v3-xsmall"
         )
         nli_model = (
-            str(nli_model_raw).strip()
-            if nli_model_raw
-            else "cross-encoder/nli-deberta-v3-xsmall"
+            str(nli_model_raw).strip() if nli_model_raw else "cross-encoder/nli-deberta-v3-xsmall"
         )
 
         min_thresh_raw = _safe_getoption(config, "semantic_min_threshold", None)
@@ -188,7 +186,9 @@ class Configuration:
         missing_policy_raw = _safe_getoption(config, "semantic_missing_key", None) or _safe_getini(
             config, "semantic_assert_missing_key_policy", "skip"
         )
-        missing_key_policy = str(missing_policy_raw).strip().lower() if missing_policy_raw else "skip"
+        missing_key_policy = (
+            str(missing_policy_raw).strip().lower() if missing_policy_raw else "skip"
+        )
         if missing_key_policy not in VALID_MISSING_KEY_POLICIES:
             raise pytest.UsageError(
                 f"semantic_assert_missing_key_policy must be one of {VALID_MISSING_KEY_POLICIES}, "
@@ -202,7 +202,9 @@ class Configuration:
         json_report_path = str(json_report_raw).strip() if json_report_raw else None
 
         refresh_cache = bool(_safe_getoption(config, "semantic_refresh_cache", False))
-        explain_failures = bool(_safe_getoption(config, "semantic_explain_failures", False)) or _parse_bool(
+        explain_failures = bool(
+            _safe_getoption(config, "semantic_explain_failures", False)
+        ) or _parse_bool(
             _safe_getini(config, "semantic_assert_explain_failures", "false"), default=False
         )
 

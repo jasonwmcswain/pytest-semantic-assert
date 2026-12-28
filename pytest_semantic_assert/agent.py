@@ -70,7 +70,9 @@ class Trajectory:
 
         if isinstance(raw, dict):
             raw_steps = raw.get("steps") or raw.get("tool_calls") or []
-            steps_list: list[dict[str, Any]] = list(raw_steps) if isinstance(raw_steps, list) else []
+            steps_list: list[dict[str, Any]] = (
+                list(raw_steps) if isinstance(raw_steps, list) else []
+            )
             resolved_final = final_output or raw.get("final_output") or raw.get("output")
             return cls.from_raw(steps_list, final_output=resolved_final)
 

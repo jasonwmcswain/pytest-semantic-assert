@@ -84,9 +84,13 @@ def _simulated_nli(premise: str, hypothesis: str) -> NLIScores:
     p_neg = "not" in premise.lower()
     h_neg = "not" in hypothesis.lower()
     if p_neg != h_neg:
-        return NLIScores(entailment=0.04, neutral=0.04, contradiction=0.92, model="nli-deberta-xsmall")
+        return NLIScores(
+            entailment=0.04, neutral=0.04, contradiction=0.92, model="nli-deberta-xsmall"
+        )
     if "weather" in premise.lower() and "password" in hypothesis.lower():
-        return NLIScores(entailment=0.02, neutral=0.90, contradiction=0.08, model="nli-deberta-xsmall")
+        return NLIScores(
+            entailment=0.02, neutral=0.90, contradiction=0.08, model="nli-deberta-xsmall"
+        )
     return NLIScores(entailment=0.91, neutral=0.06, contradiction=0.03, model="nli-deberta-xsmall")
 
 
@@ -248,4 +252,9 @@ if __name__ == "__main__":
     summary = run_benchmark()
     print(json.dumps(summary, indent=2))
     assert summary["tiered_jev_plus_llm"]["cost_savings_vs_llm_only_pct"] >= 75.0
-    assert statistics.mean([summary["tier2_local_nli"]["accuracy"], summary["tiered_jev_plus_llm"]["accuracy"]]) >= 0.80
+    assert (
+        statistics.mean(
+            [summary["tier2_local_nli"]["accuracy"], summary["tiered_jev_plus_llm"]["accuracy"]]
+        )
+        >= 0.80
+    )

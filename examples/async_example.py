@@ -39,9 +39,7 @@ async def test_agent_greeting() -> None:
     response = await agent.process("Hello")
 
     # Async semantic assertion
-    await assert_semantically_similar_async(
-        response, "Hi! How can I assist you?", threshold=0.70
-    )
+    await assert_semantically_similar_async(response, "Hi! How can I assist you?", threshold=0.70)
 
 
 # Example 2: Multi-value async assertion
@@ -79,9 +77,7 @@ async def test_agent_conversation_flow() -> None:
 
     # Turn 3: Gratitude
     response3 = await agent.process("Thank you")
-    await assert_semantically_similar_async(
-        response3, "You're welcome!", threshold=0.75
-    )
+    await assert_semantically_similar_async(response3, "You're welcome!", threshold=0.75)
 
 
 # Example 4: Parallel batch assertions
@@ -101,9 +97,7 @@ async def test_parallel_agent_responses() -> None:
             responses[0], "Hi there! What can I do for you?", threshold=0.65
         ),
         assert_semantically_similar_async(responses[1], "Bye! Take care!", threshold=0.60),
-        assert_semantically_similar_async(
-            responses[2], "You're welcome!", threshold=0.95
-        ),
+        assert_semantically_similar_async(responses[2], "You're welcome!", threshold=0.95),
     )
 
 
@@ -120,9 +114,7 @@ async def test_agent_with_threshold_adjustment() -> None:
     )
 
     # Lenient threshold - broader semantic match
-    await assert_semantically_similar_async(
-        response, "Hello! What do you need?", threshold=0.40
-    )
+    await assert_semantically_similar_async(response, "Hello! What do you need?", threshold=0.40)
 
 
 if __name__ == "__main__":
@@ -130,4 +122,3 @@ if __name__ == "__main__":
     print("Run these examples with: pytest examples/async_example.py -v")
     print("\nOr run individually:")
     print("  pytest examples/async_example.py::test_agent_greeting -v")
-

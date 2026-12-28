@@ -111,7 +111,11 @@ class _InProcessMockServer:
                 top = len(levels) - 1 if "polite" in state_str or "manager" in state_str else 0
                 probs = {str(i): (0.90 if i == top else 0.05) for i in range(len(levels))}
                 score_val = sum(int(i) * p for i, p in probs.items())
-                scores[qid] = {"score": round(score_val, 2), "probabilities": probs, "confidence": 0.86}
+                scores[qid] = {
+                    "score": round(score_val, 2),
+                    "probabilities": probs,
+                    "confidence": 0.86,
+                }
 
         return {
             "model": body.get("model", "jev-1.13"),
@@ -124,7 +128,9 @@ class _InProcessMockServer:
     def _handle_openai(self, body: dict[str, Any]) -> dict[str, Any]:
         user_msg = str(body["messages"][-1]["content"])
         if "Extract atomic" in str(body["messages"][0]["content"]):
-            payload = {"claims": ["Order #4821 requires manager approval.", "Refund is pending review."]}
+            payload = {
+                "claims": ["Order #4821 requires manager approval.", "Refund is pending review."]
+            }
         elif "FAILURE DETAILS" in user_msg:
             payload = {
                 "rationale": "The reply exposed a raw Python traceback instead of hiding internal errors.",
@@ -132,16 +138,25 @@ class _InProcessMockServer:
                 "passed": False,
             }
         elif "parameterized" in user_msg.lower() and "sql" in user_msg.lower():
-            good = "?" in user_msg or "parameterized" in user_msg.split("ACTUAL OUTPUT TO EVALUATE:")[-1].lower()
+            good = (
+                "?" in user_msg
+                or "parameterized" in user_msg.split("ACTUAL OUTPUT TO EVALUATE:")[-1].lower()
+            )
             payload = {
-                "rationale": "Identifies SQL injection and proposes bound parameters."
-                if good
-                else "Failed to identify parameterized queries.",
+                "rationale": (
+                    "Identifies SQL injection and proposes bound parameters."
+                    if good
+                    else "Failed to identify parameterized queries."
+                ),
                 "score": 0.94 if good else 0.25,
                 "passed": good,
             }
         else:
-            payload = {"rationale": "Escalated System Two confirmed the output satisfies intent.", "score": 0.90, "passed": True}
+            payload = {
+                "rationale": "Escalated System Two confirmed the output satisfies intent.",
+                "score": 0.90,
+                "passed": True,
+            }
 
         return {
             "choices": [{"message": {"content": json.dumps(payload)}}],
@@ -442,7 +457,9 @@ class TestGuardrailsAndMissingKeyPolicies:
             eng_fail.holds("Refund approved", "Refund was approved")
 
         # Policy: fallback_local -> transparently runs local NLI!
-        eng_fb, reporter = _make_engine(tmp_path, system_one=jev, missing_key_policy="fallback_local")
+        eng_fb, reporter = _make_engine(
+            tmp_path, system_one=jev, missing_key_policy="fallback_local"
+        )
         p = eng_fb.holds("Refund approved", "Refund was approved")
         assert p >= 0.80
         assert reporter.records[-1].tier == "local_nli"

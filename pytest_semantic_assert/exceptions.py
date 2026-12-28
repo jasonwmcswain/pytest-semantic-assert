@@ -107,4 +107,3 @@ class ThresholdFloorError(ValueError):
         )
         self.requested = requested
         self.floor = floor
-

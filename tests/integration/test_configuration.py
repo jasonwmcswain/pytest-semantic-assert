@@ -27,9 +27,7 @@ class TestPytestIniConfigurationIntegration:
         """
         # Create a test file that uses default threshold (no explicit parameter)
         test_file = tmp_path / "test_threshold.py"
-        test_file.write_text(
-            textwrap.dedent(
-                """
+        test_file.write_text(textwrap.dedent("""
                 from pytest_semantic_assert import assert_semantically_similar
 
                 def test_with_config_threshold():
@@ -38,20 +36,14 @@ class TestPytestIniConfigurationIntegration:
                     actual = "Good morning everyone, how are you today?"
                     expected = "Hello everybody, how are you doing today?"
                     assert_semantically_similar(actual, expected)
-                """
-            )
-        )
+                """))
 
         # Create pytest.ini with custom threshold
         pytest_ini = tmp_path / "pytest.ini"
-        pytest_ini.write_text(
-            textwrap.dedent(
-                """
+        pytest_ini.write_text(textwrap.dedent("""
                 [pytest]
                 semantic_assert_threshold = 0.70
-                """
-            )
-        )
+                """))
 
         # Run pytest with the custom config
         result = pytest.main(["-v", str(test_file), f"--rootdir={tmp_path}"])
@@ -69,9 +61,7 @@ class TestPytestIniConfigurationIntegration:
         """
         # Create a simple passing test
         test_file = tmp_path / "test_model.py"
-        test_file.write_text(
-            textwrap.dedent(
-                """
+        test_file.write_text(textwrap.dedent("""
                 from pytest_semantic_assert import assert_semantically_similar
 
                 def test_with_config_model():
@@ -79,22 +69,16 @@ class TestPytestIniConfigurationIntegration:
                     actual = "Hello world"
                     expected = "Hello world"
                     assert_semantically_similar(actual, expected, threshold=0.95)
-                """
-            )
-        )
+                """))
 
         # Create pytest.ini with model specification
         # Note: We use the default model to ensure test passes
         # (testing with a non-existent model would fail at model load time)
         pytest_ini = tmp_path / "pytest.ini"
-        pytest_ini.write_text(
-            textwrap.dedent(
-                """
+        pytest_ini.write_text(textwrap.dedent("""
                 [pytest]
                 semantic_assert_model = all-MiniLM-L6-v2
-                """
-            )
-        )
+                """))
 
         # Run pytest with the custom config
         result = pytest.main(["-v", str(test_file), f"--rootdir={tmp_path}"])
@@ -112,9 +96,7 @@ class TestPytestIniConfigurationIntegration:
         """
         # Create a test that runs assertions multiple times
         test_file = tmp_path / "test_cache_config.py"
-        test_file.write_text(
-            textwrap.dedent(
-                """
+        test_file.write_text(textwrap.dedent("""
                 from pytest_semantic_assert import assert_semantically_similar
 
                 def test_with_cache_enabled():
@@ -130,22 +112,16 @@ class TestPytestIniConfigurationIntegration:
                     actual = "The quick brown fox"
                     expected = "The speedy brown fox"
                     assert_semantically_similar(actual, expected, threshold=0.70)
-                """
-            )
-        )
+                """))
 
         # Create pytest.ini with cache enabled and custom directory
         cache_dir = tmp_path / "custom_cache"
         pytest_ini = tmp_path / "pytest.ini"
-        pytest_ini.write_text(
-            textwrap.dedent(
-                f"""
+        pytest_ini.write_text(textwrap.dedent(f"""
                 [pytest]
                 semantic_assert_cache = true
                 semantic_assert_cache_dir = {cache_dir}
-                """
-            )
-        )
+                """))
 
         # Run pytest with the custom config
         result = pytest.main(["-v", str(test_file), f"--rootdir={tmp_path}"])
@@ -171,9 +147,7 @@ class TestPytestIniConfigurationIntegration:
         """
         # Create a test with explicit threshold parameter
         test_file = tmp_path / "test_override.py"
-        test_file.write_text(
-            textwrap.dedent(
-                """
+        test_file.write_text(textwrap.dedent("""
                 from pytest_semantic_assert import assert_semantically_similar
 
                 def test_explicit_overrides_config():
@@ -191,20 +165,14 @@ class TestPytestIniConfigurationIntegration:
                     expected = "Hello"
                     # Identical texts should pass even with high threshold
                     assert_semantically_similar(actual, expected)
-                """
-            )
-        )
+                """))
 
         # Create pytest.ini with high threshold
         pytest_ini = tmp_path / "pytest.ini"
-        pytest_ini.write_text(
-            textwrap.dedent(
-                """
+        pytest_ini.write_text(textwrap.dedent("""
                 [pytest]
                 semantic_assert_threshold = 0.90
-                """
-            )
-        )
+                """))
 
         # Run pytest with the custom config
         result = pytest.main(["-v", str(test_file), f"--rootdir={tmp_path}"])
@@ -258,9 +226,7 @@ class TestPytestIniConfigurationIntegration:
         """
         # Create a comprehensive test
         test_file = tmp_path / "test_multi_config.py"
-        test_file.write_text(
-            textwrap.dedent(
-                """
+        test_file.write_text(textwrap.dedent("""
                 from pytest_semantic_assert import assert_semantically_similar
 
                 def test_with_all_configs():
@@ -274,25 +240,19 @@ class TestPytestIniConfigurationIntegration:
                     # - cache from pytest.ini (enabled)
                     # - max_length from pytest.ini (5000)
                     assert_semantically_similar(actual, expected)
-                """
-            )
-        )
+                """))
 
         # Create pytest.ini with all settings
         cache_dir = tmp_path / "test_cache"
         pytest_ini = tmp_path / "pytest.ini"
-        pytest_ini.write_text(
-            textwrap.dedent(
-                f"""
+        pytest_ini.write_text(textwrap.dedent(f"""
                 [pytest]
                 semantic_assert_threshold = 0.70
                 semantic_assert_model = all-MiniLM-L6-v2
                 semantic_assert_cache = true
                 semantic_assert_cache_dir = {cache_dir}
                 semantic_assert_max_length = 5000
-                """
-            )
-        )
+                """))
 
         # Run pytest with the custom config
         result = pytest.main(["-v", str(test_file), f"--rootdir={tmp_path}"])

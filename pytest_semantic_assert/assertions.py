@@ -547,9 +547,7 @@ def _run_assert_not_contradicts(
     """Internal NLI non-contradiction assertion."""
     start = time.perf_counter()
     if not 0.0 <= max_contradiction <= 1.0:
-        raise ValueError(
-            f"max_contradiction must be between 0.0 and 1.0, got: {max_contradiction}"
-        )
+        raise ValueError(f"max_contradiction must be between 0.0 and 1.0, got: {max_contradiction}")
     if len(actual.strip()) < 3 or len(reference.strip()) < 3:
         raise ValueError("actual and reference must be at least 3 characters long")
 
