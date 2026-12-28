@@ -5,7 +5,6 @@ instead of exact string matching.
 """
 
 import pytest
-
 from pytest_semantic_assert import assert_semantically_similar, assert_semantically_similar_to_any
 
 

@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-28
+
+### Added
+- **GA API Contract Freeze (`tests/contract/test_public_api.py`)**: Locked down all top-level exports and `SemanticFixture` methods for SemVer stability.
+- **Migration Guide (`docs/MIGRATION.md`)**: Complete `v0.1.x` → `v1.0.0` upgrade guide.
+- **Reproducible 4-Tier Benchmark (`benchmarks/benchmark_4tier.py`)**: Demonstrates 100% negation-trap catch rate with Local NLI and **82.5% cost savings** using the Tiered Jev + LLM Cascade vs. LLM-only judging.
+- **Agentic & Tiered Cookbooks**: `examples/cookbook_jev_and_llm.py` and `examples/cookbook_agent_trajectory.py`.
+
 ## [0.5.0] - 2026-12-27
 
 ### Added

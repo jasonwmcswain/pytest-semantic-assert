@@ -10,7 +10,7 @@ from importlib.metadata import version as _pkg_version
 try:
     __version__ = _pkg_version("pytest-semantic-assert")
 except PackageNotFoundError:  # pragma: no cover
-    __version__ = "0.2.0"
+    __version__ = "1.0.0"
 
 from pytest_semantic_assert.agent import ToolCall, Trajectory, assert_trajectory
 from pytest_semantic_assert.assertions import (
