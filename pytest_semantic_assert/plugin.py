@@ -319,7 +319,10 @@ def get_embedding_manager(config: pytest.Config) -> EmbeddingManager:
     if _embedding_manager is None:
         if _config is None:
             _config = Configuration.from_pytest_config(config)
-        _embedding_manager = EmbeddingManager(_config)
+        from pytest_semantic_assert.backends.embeddings import resolve_embedding_backend
+
+        backend = resolve_embedding_backend(_config.embedding_backend, _config.model_name)
+        _embedding_manager = EmbeddingManager(_config, backend=backend)
 
     return _embedding_manager
 
@@ -829,6 +832,27 @@ def semantic(request: pytest.FixtureRequest) -> SemanticFixture:
     )
 
 
+@pytest.fixture
+def semantic_snapshot(
+    request: pytest.FixtureRequest,
+    semantic: SemanticFixture,
+) -> Any:
+    """Provide a SemanticSnapshot fixture storing golden baselines in __semantic_snapshots__/."""
+    from pathlib import Path
+
+    from pytest_semantic_assert.snapshots import SemanticSnapshot
+
+    test_path = Path(str(getattr(request, "path", Path.cwd())))
+    snap_dir = (test_path.parent if test_path.is_file() else test_path) / "__semantic_snapshots__"
+    return SemanticSnapshot(
+        snapshot_dir=snap_dir,
+        test_name=request.node.name,
+        semantic_fixture=semantic,
+        update=semantic.config.update_snapshots,
+        default_max_drift=semantic.config.max_drift,
+    )
+
+
 def pytest_assertrepr_compare(
     config: pytest.Config,
     op: str,
@@ -909,7 +933,7 @@ def pytest_pyfunc_call(pyfuncitem: pytest.Function) -> bool | None:
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     """Export JSON telemetry report and enforce suite-wide --semantic-min-pass-rate gate."""
-    cfg = get_config(session.config)
+    cfg = Configuration.from_pytest_config(session.config)
     reporter = get_reporter(session.config)
     if cfg.json_report_path:
         reporter.write_json_report(cfg.json_report_path)
@@ -926,7 +950,7 @@ def pytest_terminal_summary(
     config: pytest.Config,
 ) -> None:
     """Print semantic assertion telemetry summary when --semantic-report is enabled."""
-    cfg = get_config(config)
+    cfg = Configuration.from_pytest_config(config)
     reporter = get_reporter(config)
     if not cfg.report_enabled and not cfg.json_report_path:
         return

@@ -16,6 +16,12 @@ from pytest_semantic_assert.backends.base import (
     SystemOneRequest,
     SystemOneResponse,
 )
+from pytest_semantic_assert.backends.embeddings import (
+    CallableEmbeddingBackend,
+    FastEmbedONNXBackend,
+    SentenceTransformerBackend,
+    resolve_embedding_backend,
+)
 from pytest_semantic_assert.backends.llm_judge import (
     CallableLLMJudgeBackend,
     HTTPLLMJudgeBackend,
@@ -44,6 +50,10 @@ __all__ = [
     "SystemOneBackend",
     "JudgeVerdict",
     "LLMJudgeBackend",
+    "CallableEmbeddingBackend",
+    "FastEmbedONNXBackend",
+    "SentenceTransformerBackend",
+    "resolve_embedding_backend",
     "CallableNLIBackend",
     "CrossEncoderNLIBackend",
     "CallableSystemOneBackend",

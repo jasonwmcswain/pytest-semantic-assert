@@ -29,7 +29,10 @@ from pytest_semantic_assert.async_assertions import (
     assert_semantically_similar_async,
     assert_semantically_similar_to_any_async,
 )
+from pytest_semantic_assert.backends.embeddings import CallableEmbeddingBackend
+from pytest_semantic_assert.calibration import CalibrationReport, calibrate_thresholds
 from pytest_semantic_assert.matchers import assert_semantic_json
+from pytest_semantic_assert.snapshots import SemanticSnapshot
 from pytest_semantic_assert.trials import run_trials
 
 __all__ = [
@@ -45,6 +48,10 @@ __all__ = [
     "ToolCall",
     "Trajectory",
     "run_trials",
+    "SemanticSnapshot",
+    "CalibrationReport",
+    "calibrate_thresholds",
+    "CallableEmbeddingBackend",
     "assert_semantically_similar_async",
     "assert_semantically_similar_to_any_async",
     "assert_semantically_contains_async",
