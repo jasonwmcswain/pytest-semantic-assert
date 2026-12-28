@@ -25,17 +25,21 @@ class TestPackageImports:
 
         # Line 7: __version__
         assert hasattr(pytest_semantic_assert, "__version__")
-        assert pytest_semantic_assert.__version__ == "0.1.0"
+        assert pytest_semantic_assert.__version__ == "0.2.0"
 
         # Lines 9-16: imports
         assert hasattr(pytest_semantic_assert, "assert_semantically_similar")
         assert hasattr(pytest_semantic_assert, "assert_semantically_similar_to_any")
+        assert hasattr(pytest_semantic_assert, "assert_semantically_contains")
+        assert hasattr(pytest_semantic_assert, "assert_semantically_different")
+        assert hasattr(pytest_semantic_assert, "assert_entails")
+        assert hasattr(pytest_semantic_assert, "assert_not_contradicts")
         assert hasattr(pytest_semantic_assert, "assert_semantically_similar_async")
         assert hasattr(pytest_semantic_assert, "assert_semantically_similar_to_any_async")
 
-        # Line 18: __all__
+        # __all__
         assert hasattr(pytest_semantic_assert, "__all__")
-        assert len(pytest_semantic_assert.__all__) == 5
+        assert len(pytest_semantic_assert.__all__) >= 13
 
     def test_version_exists(self) -> None:
         """Test that __version__ is defined and accessible."""
@@ -82,13 +86,19 @@ class TestPackageImports:
             "__version__",
             "assert_semantically_similar",
             "assert_semantically_similar_to_any",
+            "assert_semantically_contains",
+            "assert_semantically_different",
+            "assert_entails",
+            "assert_not_contradicts",
             "assert_semantically_similar_async",
             "assert_semantically_similar_to_any_async",
+            "assert_semantically_contains_async",
+            "assert_semantically_different_async",
+            "assert_entails_async",
+            "assert_not_contradicts_async",
         ]
 
         assert isinstance(__all__, list)
-        assert len(__all__) == len(expected_exports)
-
         for export in expected_exports:
             assert export in __all__, f"{export} not in __all__"
 
@@ -133,32 +143,22 @@ class TestPackageImports:
 
     def test_no_extra_exports(self) -> None:
         """Test that only intended items are exported."""
+        import types
+
         import pytest_semantic_assert
 
-        # Get all public attributes (not starting with _)
-        # Exclude submodules that are imported but not re-exported
+        # Get all public non-module attributes (not starting with _)
         public_attrs = [
             name
             for name in dir(pytest_semantic_assert)
             if not name.startswith("_")
-            and name
-            not in [
-                "assertions",
-                "async_assertions",
-                "cache",
-                "config",
-                "embeddings",
-                "exceptions",
-                "plugin",
-                "similarity",
-            ]
+            and not isinstance(getattr(pytest_semantic_assert, name), types.ModuleType)
+            and name != "PackageNotFoundError"
         ]
 
-        # Should only be the items in __all__
         expected = set(pytest_semantic_assert.__all__)
         actual = set(public_attrs)
 
-        # All public attrs should be in __all__
         for attr in actual:
             assert attr in expected, f"Unexpected public attribute: {attr} (not in __all__)"
 

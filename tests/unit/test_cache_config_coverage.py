@@ -28,11 +28,12 @@ class TestCacheModuleImports:
 
         assert hasattr(cache, "hashlib")
 
-    def test_cache_imports_pickle(self) -> None:
-        """Test that pickle is imported."""
+    def test_cache_does_not_import_pickle(self) -> None:
+        """Test that unsafe pickle module is no longer used in cache."""
         from pytest_semantic_assert import cache
 
-        assert hasattr(cache, "pickle")
+        assert not hasattr(cache, "pickle")
+        assert hasattr(cache, "sqlite3")
 
     def test_cache_imports_path(self) -> None:
         """Test that Path is imported."""
@@ -41,10 +42,10 @@ class TestCacheModuleImports:
         assert hasattr(cache, "Path")
 
     def test_cache_imports_typing(self) -> None:
-        """Test that Optional is imported."""
+        """Test that typing imports are present."""
         from pytest_semantic_assert import cache
 
-        assert hasattr(cache, "Optional")
+        assert hasattr(cache, "Any")
 
     def test_cache_imports_numpy(self) -> None:
         """Test that numpy imports are present."""
@@ -121,8 +122,8 @@ class TestCacheMethodSignatures:
         # Call the method directly to cover its signature line
         cache._lock_and_write(key, embedding)
 
-        # Verify file was created
-        cache_file = tmp_path / f"{key}.pkl"
+        # Verify safe .npy file was created
+        cache_file = tmp_path / f"{key}.npy"
         assert cache_file.exists()
 
 
@@ -156,13 +157,13 @@ class TestCacheEdgeCases:
         key = cache._cache_key("test", "model")
         cache._lock_and_write(key, embedding)
 
-        # Mock to track if pickle.dump is called again
-        with patch("pytest_semantic_assert.cache.pickle.dump") as mock_dump:
+        # Mock to track if np.save is called again
+        with patch("pytest_semantic_assert.cache.np.save") as mock_save:
             # Write again - should return early due to double-check pattern
             cache._lock_and_write(key, embedding)
 
-            # pickle.dump should not be called (file already exists)
-            assert mock_dump.call_count == 0
+            # np.save should not be called (file already exists)
+            assert mock_save.call_count == 0
 
     def test_cache_disabled_set_returns_early(self, tmp_path: Path) -> None:
         """Test that set returns early when cache is disabled."""

@@ -1,22 +1,31 @@
 """Pytest plugin hooks for semantic assertions."""
 
-from typing import Optional
+from __future__ import annotations
+
+from typing import Any
 
 import pytest
 
+from pytest_semantic_assert.backends.base import NLIBackend
+from pytest_semantic_assert.backends.nli import CrossEncoderNLIBackend
+from pytest_semantic_assert.cache import VerdictCache
 from pytest_semantic_assert.config import Configuration
 from pytest_semantic_assert.embeddings import EmbeddingManager
+from pytest_semantic_assert.reporting import SemanticReporter
 
-# Global session-scoped embedding manager
-_embedding_manager: Optional[EmbeddingManager] = None
-_config: Optional[Configuration] = None
+# Global session-scoped managers
+_embedding_manager: EmbeddingManager | None = None
+_config: Configuration | None = None
+_nli_backend: NLIBackend | None = None
+_verdict_cache: VerdictCache | None = None
+_reporter: SemanticReporter | None = None
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    """Register configuration options for semantic assertions.
+    """Register ini and CLI configuration options for semantic assertions.
 
     Args:
-        parser: Pytest argument parser
+        parser: Pytest argument parser.
     """
     parser.addini(
         "semantic_assert_threshold",
@@ -34,7 +43,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "semantic_assert_cache",
         type="string",
         default="true",
-        help="Enable embedding caching (true/false)",
+        help="Enable embedding and verdict caching (true/false)",
     )
     parser.addini(
         "semantic_assert_cache_dir",
@@ -48,36 +57,250 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default="10000",
         help="Maximum text length in characters",
     )
+    parser.addini(
+        "semantic_assert_mode",
+        type="string",
+        default="local",
+        help="Evaluation execution mode: local | jev | llm | tiered",
+    )
+    parser.addini(
+        "semantic_assert_nli_model",
+        type="string",
+        default="cross-encoder/nli-deberta-v3-xsmall",
+        help="Local NLI cross-encoder model for entailment/contradiction checks",
+    )
+    parser.addini(
+        "semantic_assert_min_threshold",
+        type="string",
+        default="",
+        help="Optional minimum threshold floor enforced across tests",
+    )
+    parser.addini(
+        "semantic_assert_json_report",
+        type="string",
+        default="",
+        help="Optional file path to export structured JSON assertion report",
+    )
+    parser.addini(
+        "semantic_assert_jev_provider",
+        type="string",
+        default="typesafe",
+        help="System One provider: typesafe | openrouter | http",
+    )
+    parser.addini(
+        "semantic_assert_jev_model",
+        type="string",
+        default="jev-1.13",
+        help="Pinned Jev / System One model identifier",
+    )
+    parser.addini(
+        "semantic_assert_jev_base_url",
+        type="string",
+        default="",
+        help="Custom /v1/systemone endpoint URL (e.g. local Ollaya/Laya server)",
+    )
+    parser.addini(
+        "semantic_assert_jev_api_key_env",
+        type="string",
+        default="TYPESAFE_API_KEY",
+        help="Environment variable storing the System One API key",
+    )
+    parser.addini(
+        "semantic_assert_llm_provider",
+        type="string",
+        default="openai",
+        help="System Two LLM judge provider: openai | anthropic | ollama | litellm",
+    )
+    parser.addini(
+        "semantic_assert_llm_model",
+        type="string",
+        default="gpt-4o-mini",
+        help="System Two LLM judge model identifier",
+    )
+    parser.addini(
+        "semantic_assert_llm_base_url",
+        type="string",
+        default="",
+        help="Optional custom base URL for OpenAI-compatible or Ollama LLM judges",
+    )
+    parser.addini(
+        "semantic_assert_llm_api_key_env",
+        type="string",
+        default="OPENAI_API_KEY",
+        help="Environment variable storing the LLM judge API key",
+    )
+    parser.addini(
+        "semantic_assert_explain_failures",
+        type="string",
+        default="false",
+        help="Invoke System Two LLM to attach written rationales on Tier 2/3 failures",
+    )
+    parser.addini(
+        "semantic_assert_max_cost",
+        type="string",
+        default="",
+        help="Optional per-session USD spend cap for Jev/LLM assertions",
+    )
+    parser.addini(
+        "semantic_assert_missing_key_policy",
+        type="string",
+        default="skip",
+        help="Behavior when API key is missing: skip | fallback_local | fail",
+    )
+    parser.addini(
+        "semantic_assert_embedding_backend",
+        type="string",
+        default="sentence-transformers",
+        help="Embedding backend: sentence-transformers | onnx",
+    )
+
+    # Guard getgroup so lightweight mock parsers in unit tests remain compatible
+    if hasattr(parser, "getgroup"):
+        group = parser.getgroup("semantic-assert", "Semantic and agentic LLM assertions")
+        group.addoption(
+            "--semantic-mode",
+            action="store",
+            dest="semantic_mode",
+            default=None,
+            help="Override evaluation mode: local | jev | llm | tiered",
+        )
+        group.addoption(
+            "--semantic-threshold",
+            action="store",
+            dest="semantic_threshold",
+            default=None,
+            help="Override default semantic similarity threshold (0.0-1.0)",
+        )
+        group.addoption(
+            "--semantic-min-threshold",
+            action="store",
+            dest="semantic_min_threshold",
+            default=None,
+            help="Enforce a minimum threshold floor (anti-reward-hacking CI gate)",
+        )
+        group.addoption(
+            "--semantic-model",
+            action="store",
+            dest="semantic_model",
+            default=None,
+            help="Override local embedding model identifier",
+        )
+        group.addoption(
+            "--semantic-nli-model",
+            action="store",
+            dest="semantic_nli_model",
+            default=None,
+            help="Override local NLI cross-encoder model identifier",
+        )
+        group.addoption(
+            "--no-semantic-cache",
+            action="store_true",
+            dest="no_semantic_cache",
+            default=False,
+            help="Disable embedding and verdict caching for this run",
+        )
+        group.addoption(
+            "--semantic-refresh-cache",
+            action="store_true",
+            dest="semantic_refresh_cache",
+            default=False,
+            help="Bypass cached reads and overwrite cache entries with fresh results",
+        )
+        group.addoption(
+            "--semantic-report",
+            action="store_true",
+            dest="semantic_report",
+            default=False,
+            help="Print a semantic evaluation summary table at the end of the session",
+        )
+        group.addoption(
+            "--semantic-json-report",
+            action="store",
+            dest="semantic_json_report",
+            default=None,
+            help="Write structured JSON telemetry report to the given path",
+        )
+        group.addoption(
+            "--semantic-explain-failures",
+            action="store_true",
+            dest="semantic_explain_failures",
+            default=False,
+            help="Invoke System Two LLM judge only on failing checks to attach a written rationale",
+        )
+        group.addoption(
+            "--semantic-max-cost",
+            action="store",
+            dest="semantic_max_cost",
+            default=None,
+            help="Hard USD spend cap for Jev/LLM assertions in this session",
+        )
+        group.addoption(
+            "--semantic-missing-key",
+            action="store",
+            dest="semantic_missing_key",
+            default=None,
+            help="Policy when API key is absent: skip | fallback_local | fail",
+        )
+        group.addoption(
+            "--semantic-min-pass-rate",
+            action="store",
+            dest="semantic_min_pass_rate",
+            default=None,
+            help="Minimum suite-wide semantic assertion pass rate (0.0-1.0)",
+        )
+        group.addoption(
+            "--semantic-update-snapshots",
+            action="store_true",
+            dest="semantic_update_snapshots",
+            default=False,
+            help="Update stored semantic snapshots with current outputs",
+        )
+        group.addoption(
+            "--semantic-max-drift",
+            action="store",
+            dest="semantic_max_drift",
+            default=None,
+            help="Maximum allowed similarity drift for semantic snapshots",
+        )
+        group.addoption(
+            "--semantic-embedding-backend",
+            action="store",
+            dest="semantic_embedding_backend",
+            default=None,
+            help="Embedding backend: sentence-transformers | onnx",
+        )
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    """Configure plugin and validate settings.
+    """Configure plugin, register markers, and validate settings."""
+    global _config, _embedding_manager, _nli_backend, _verdict_cache, _reporter
 
-    Args:
-        config: Pytest configuration object
-
-    Raises:
-        pytest.UsageError: If configuration is invalid
-    """
-    global _config
-
-    # Load and validate configuration
     _config = Configuration.from_pytest_config(config)
     _config.validate()
 
-    # Store config in pytest namespace for access from tests
+    # Reset session-scoped caches/reporters when reconfiguring a new session
+    _embedding_manager = None
+    _nli_backend = None
+    _verdict_cache = VerdictCache(
+        cache_dir=_config.cache_dir,
+        enabled=_config.cache_enabled,
+        refresh=_config.refresh_cache,
+    )
+    _reporter = SemanticReporter(max_cost_usd=_config.max_cost_usd)
+
     config._semantic_assert_config = _config
+    config._semantic_assert_reporter = _reporter
+
+    if hasattr(config, "addinivalue_line"):
+        config.addinivalue_line(
+            "markers",
+            "semantic_trials(k=3, min_pass_rate=None, mode='pass_rate'): "
+            "run stochastic agent test across k trials and gate on pass@k, pass^k, or pass rate",
+        )
 
 
 def get_embedding_manager(config: pytest.Config) -> EmbeddingManager:
-    """Get or create session-scoped embedding manager.
-
-    Args:
-        config: Pytest configuration object
-
-    Returns:
-        EmbeddingManager instance (created once per session)
-    """
+    """Get or create session-scoped embedding manager."""
     global _embedding_manager, _config
 
     if _embedding_manager is None:
@@ -89,17 +312,238 @@ def get_embedding_manager(config: pytest.Config) -> EmbeddingManager:
 
 
 def get_config(config: pytest.Config) -> Configuration:
-    """Get configuration for semantic assertions.
-
-    Args:
-        config: Pytest configuration object
-
-    Returns:
-        Configuration instance
-    """
+    """Get configuration for semantic assertions."""
     global _config
 
     if _config is None:
         _config = Configuration.from_pytest_config(config)
 
     return _config
+
+
+def get_verdict_cache(config: pytest.Config) -> VerdictCache:
+    """Get or create session-scoped multi-tier VerdictCache."""
+    global _verdict_cache, _config
+
+    if _verdict_cache is None:
+        if _config is None:
+            _config = Configuration.from_pytest_config(config)
+        _verdict_cache = VerdictCache(
+            cache_dir=_config.cache_dir,
+            enabled=_config.cache_enabled,
+            refresh=_config.refresh_cache,
+        )
+
+    return _verdict_cache
+
+
+def get_nli_backend(config: pytest.Config) -> NLIBackend:
+    """Get or create session-scoped local NLI backend."""
+    global _nli_backend, _config
+
+    if _nli_backend is None:
+        if _config is None:
+            _config = Configuration.from_pytest_config(config)
+        _nli_backend = CrossEncoderNLIBackend(
+            model_name=_config.nli_model,
+            cache=get_verdict_cache(config),
+        )
+
+    return _nli_backend
+
+
+def get_reporter(config: pytest.Config) -> SemanticReporter:
+    """Get or create session-scoped SemanticReporter."""
+    global _reporter, _config
+
+    existing = getattr(config, "_semantic_assert_reporter", None)
+    if isinstance(existing, SemanticReporter):
+        return existing
+
+    if _reporter is None:
+        if _config is None:
+            _config = Configuration.from_pytest_config(config)
+        _reporter = SemanticReporter(max_cost_usd=_config.max_cost_usd)
+
+    return _reporter
+
+
+class SemanticFixture:
+    """Pytest fixture facade providing session-aware semantic assertions and telemetry."""
+
+    def __init__(
+        self,
+        config: Configuration,
+        embedding_manager: EmbeddingManager,
+        nli_backend: NLIBackend,
+        reporter: SemanticReporter,
+        test_id: str,
+    ) -> None:
+        self.config = config
+        self.embedding_manager = embedding_manager
+        self.nli_backend = nli_backend
+        self.reporter = reporter
+        self.test_id = test_id
+
+    def assert_similar(
+        self,
+        actual: str,
+        expected: str,
+        threshold: float | None = None,
+        *,
+        check_contradiction: bool = False,
+        max_contradiction: float = 0.50,
+    ) -> float:
+        """Assert semantic similarity (with optional local NLI contradiction guard)."""
+        from pytest_semantic_assert.assertions import _run_assert_similar
+
+        return _run_assert_similar(
+            actual=actual,
+            expected=expected,
+            threshold=threshold,
+            config=self.config,
+            manager=self.embedding_manager,
+            reporter=self.reporter,
+            test_id=self.test_id,
+            check_contradiction=check_contradiction,
+            nli_backend=self.nli_backend if check_contradiction else None,
+            max_contradiction=max_contradiction,
+        )
+
+    def assert_similar_to_any(
+        self,
+        actual: str,
+        expected_list: list[str],
+        threshold: float | None = None,
+    ) -> float:
+        """Assert semantic similarity against any option in `expected_list`."""
+        from pytest_semantic_assert.assertions import _run_assert_similar_to_any
+
+        return _run_assert_similar_to_any(
+            actual=actual,
+            expected_list=expected_list,
+            threshold=threshold,
+            config=self.config,
+            manager=self.embedding_manager,
+            reporter=self.reporter,
+            test_id=self.test_id,
+        )
+
+    def assert_contains(
+        self,
+        actual: str,
+        expected: str,
+        threshold: float | None = None,
+    ) -> float:
+        """Assert that a (potentially long) text semantically contains `expected`."""
+        from pytest_semantic_assert.assertions import _run_assert_contains
+
+        return _run_assert_contains(
+            actual=actual,
+            expected=expected,
+            threshold=threshold,
+            config=self.config,
+            manager=self.embedding_manager,
+            reporter=self.reporter,
+            test_id=self.test_id,
+        )
+
+    def assert_different(
+        self,
+        actual: str,
+        forbidden: str,
+        max_similarity: float = 0.70,
+    ) -> float:
+        """Assert that `actual` is semantically distinct from `forbidden`."""
+        from pytest_semantic_assert.assertions import _run_assert_different
+
+        return _run_assert_different(
+            actual=actual,
+            forbidden=forbidden,
+            max_similarity=max_similarity,
+            config=self.config,
+            manager=self.embedding_manager,
+            reporter=self.reporter,
+            test_id=self.test_id,
+        )
+
+    def assert_entails(
+        self,
+        premise: str,
+        hypothesis: str,
+        threshold: float = 0.70,
+    ) -> float:
+        """Assert via local NLI that `premise` logically entails `hypothesis`."""
+        from pytest_semantic_assert.assertions import _run_assert_entails
+
+        return _run_assert_entails(
+            premise=premise,
+            hypothesis=hypothesis,
+            threshold=threshold,
+            config=self.config,
+            nli_backend=self.nli_backend,
+            reporter=self.reporter,
+            test_id=self.test_id,
+        )
+
+    def assert_not_contradicts(
+        self,
+        actual: str,
+        reference: str,
+        max_contradiction: float = 0.50,
+    ) -> float:
+        """Assert via local NLI that `actual` does not contradict `reference`."""
+        from pytest_semantic_assert.assertions import _run_assert_not_contradicts
+
+        return _run_assert_not_contradicts(
+            actual=actual,
+            reference=reference,
+            max_contradiction=max_contradiction,
+            config=self.config,
+            nli_backend=self.nli_backend,
+            reporter=self.reporter,
+            test_id=self.test_id,
+        )
+
+
+@pytest.fixture
+def semantic(request: pytest.FixtureRequest) -> SemanticFixture:
+    """Provide a session-configured SemanticFixture bound to the current test."""
+    cfg = get_config(request.config)
+    manager = get_embedding_manager(request.config)
+    nli = get_nli_backend(request.config)
+    reporter = get_reporter(request.config)
+    return SemanticFixture(
+        config=cfg,
+        embedding_manager=manager,
+        nli_backend=nli,
+        reporter=reporter,
+        test_id=request.node.nodeid,
+    )
+
+
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    """Export JSON telemetry report at session end when configured."""
+    cfg = get_config(session.config)
+    reporter = get_reporter(session.config)
+    if cfg.json_report_path:
+        reporter.write_json_report(cfg.json_report_path)
+
+
+def pytest_terminal_summary(
+    terminalreporter: Any,
+    exitstatus: int,
+    config: pytest.Config,
+) -> None:
+    """Print semantic assertion telemetry summary when --semantic-report is enabled."""
+    cfg = get_config(config)
+    reporter = get_reporter(config)
+    if not cfg.report_enabled and not cfg.json_report_path:
+        return
+
+    if cfg.report_enabled:
+        terminalreporter.write_sep("=", "semantic-assert summary")
+        for line in reporter.format_terminal_summary().splitlines():
+            terminalreporter.write_line(line)
+    if cfg.json_report_path:
+        terminalreporter.write_line(f"Semantic JSON report written to: {cfg.json_report_path}")

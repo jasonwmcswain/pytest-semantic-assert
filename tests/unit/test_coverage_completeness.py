@@ -215,8 +215,8 @@ class TestCacheInternalMethods:
         key = cache._cache_key("test", "model")
         cache._lock_and_write(key, embedding)
 
-        # Verify file was created
-        cache_file = tmp_path / f"{key}.pkl"
+        # Verify safe .npy file was created
+        cache_file = tmp_path / f"{key}.npy"
         assert cache_file.exists()
 
 

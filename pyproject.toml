@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pytest-semantic-assert"
-version = "0.1.8"
-description = "Pytest plugin for semantic LLM output assertions using embeddings. Test meaning, not strings."
+version = "0.2.0"
+description = "Pytest plugin for semantic and agentic LLM output assertions — local embeddings/NLI, Jev System One, and LLM System Two."
 readme = "README.md"
 license = {text = "MIT"}
 authors = [
-    {name = "pytest-semantic-assert Contributors", email = "pytest-semantic-assert@example.com"}
+    {name = "pytest-semantic-assert Contributors"}
 ]
 maintainers = [
-    {name = "pytest-semantic-assert Contributors", email = "pytest-semantic-assert@example.com"}
+    {name = "pytest-semantic-assert Contributors"}
 ]
 keywords = [
     "pytest",
@@ -22,10 +22,12 @@ keywords = [
     "assertions",
     "embeddings",
     "ai",
-    "machine-learning"
+    "agents",
+    "jev",
+    "evaluation",
 ]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Framework :: Pytest",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
@@ -35,6 +37,7 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Testing",
     "Topic :: Software Development :: Quality Assurance",
 ]
@@ -42,11 +45,26 @@ requires-python = ">=3.9"
 dependencies = [
     "pytest>=7.0.0",
     "sentence-transformers>=2.0.0",
-    "numpy>=1.20.0,<2.0.0",
+    "numpy>=1.20.0",
     "filelock>=3.0.0",
 ]
 
 [project.optional-dependencies]
+nli = [
+    "sentence-transformers>=2.2.0",
+]
+jev = []
+llm = [
+    "litellm>=1.40.0",
+]
+onnx = [
+    "fastembed>=0.3.0",
+]
+all = [
+    "sentence-transformers>=2.2.0",
+    "litellm>=1.40.0",
+    "fastembed>=0.3.0",
+]
 dev = [
     "black>=23.0.0",
     "ruff>=0.1.0",
@@ -61,10 +79,10 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/pytest-semantic-assert/pytest-semantic-assert"
-Documentation = "https://pytest-semantic-assert.readthedocs.io"
-Repository = "https://github.com/pytest-semantic-assert/pytest-semantic-assert"
-"Bug Tracker" = "https://github.com/pytest-semantic-assert/pytest-semantic-assert/issues"
+Homepage = "https://github.com/jasonwmcswain/pytest-semantic-assert"
+Documentation = "https://github.com/jasonwmcswain/pytest-semantic-assert#readme"
+Repository = "https://github.com/jasonwmcswain/pytest-semantic-assert"
+"Bug Tracker" = "https://github.com/jasonwmcswain/pytest-semantic-assert/issues"
 
 [project.entry-points.pytest11]
 semantic_assert = "pytest_semantic_assert.plugin"
@@ -123,7 +141,7 @@ ignore = [
 "tests/**/*" = ["B", "F841"]  # allow assert statements and unused variables in tests
 
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true

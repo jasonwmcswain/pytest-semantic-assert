@@ -56,3 +56,55 @@ class ModelLoadError(RuntimeError):
         )
         self.model_name = model_name
         self.attempts = attempts
+
+
+class BudgetExceededError(RuntimeError):
+    """Raised when evaluation session cost exceeds the configured budget cap."""
+
+    def __init__(self, current_cost_usd: float, max_cost_usd: float) -> None:
+        """Initialize BudgetExceededError.
+
+        Args:
+            current_cost_usd: Accumulated spend in USD
+            max_cost_usd: Configured maximum allowed spend in USD
+        """
+        super().__init__(
+            f"Semantic evaluation budget exceeded: ${current_cost_usd:.4f} spent "
+            f"(limit: ${max_cost_usd:.4f}). Increase --semantic-max-cost or enable caching."
+        )
+        self.current_cost_usd = current_cost_usd
+        self.max_cost_usd = max_cost_usd
+
+
+class BackendUnavailableError(RuntimeError):
+    """Raised when an optional evaluation backend or API key is unavailable."""
+
+    def __init__(self, backend_name: str, reason: str) -> None:
+        """Initialize BackendUnavailableError.
+
+        Args:
+            backend_name: Name of the backend (e.g. 'jev', 'llm', 'nli', 'onnx')
+            reason: Human-readable explanation of why it is unavailable
+        """
+        super().__init__(f"Evaluation backend '{backend_name}' is unavailable: {reason}")
+        self.backend_name = backend_name
+        self.reason = reason
+
+
+class ThresholdFloorError(ValueError):
+    """Raised when a test threshold violates the CI --semantic-min-threshold floor."""
+
+    def __init__(self, requested: float, floor: float) -> None:
+        """Initialize ThresholdFloorError.
+
+        Args:
+            requested: Threshold requested by the assertion
+            floor: Minimum threshold enforced by configuration/CI
+        """
+        super().__init__(
+            f"Requested threshold {requested:.2f} is below the configured minimum floor "
+            f"{floor:.2f} (--semantic-min-threshold)."
+        )
+        self.requested = requested
+        self.floor = floor
+
