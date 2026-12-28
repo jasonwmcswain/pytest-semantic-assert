@@ -12,6 +12,7 @@ try:
 except PackageNotFoundError:  # pragma: no cover
     __version__ = "0.2.0"
 
+from pytest_semantic_assert.agent import ToolCall, Trajectory, assert_trajectory
 from pytest_semantic_assert.assertions import (
     assert_entails,
     assert_not_contradicts,
@@ -28,6 +29,8 @@ from pytest_semantic_assert.async_assertions import (
     assert_semantically_similar_async,
     assert_semantically_similar_to_any_async,
 )
+from pytest_semantic_assert.matchers import assert_semantic_json
+from pytest_semantic_assert.trials import run_trials
 
 __all__ = [
     "__version__",
@@ -37,6 +40,11 @@ __all__ = [
     "assert_semantically_different",
     "assert_entails",
     "assert_not_contradicts",
+    "assert_semantic_json",
+    "assert_trajectory",
+    "ToolCall",
+    "Trajectory",
+    "run_trials",
     "assert_semantically_similar_async",
     "assert_semantically_similar_to_any_async",
     "assert_semantically_contains_async",

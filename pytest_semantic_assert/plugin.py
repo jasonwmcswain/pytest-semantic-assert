@@ -705,6 +705,109 @@ class SemanticFixture:
             pass_threshold=pass_threshold,
         )
 
+    # --- Phase 3: Composable matchers, semantic JSON & agent trajectory ---
+
+    def like(
+        self,
+        expected: str,
+        threshold: float | None = None,
+        *,
+        check_contradiction: bool = False,
+    ) -> Any:
+        """Create a pytest.approx-style similarity matcher (`assert out == semantic.like(...)`)."""
+        from pytest_semantic_assert.matchers import SimilarMatcher
+
+        return SimilarMatcher(
+            expected,
+            threshold=threshold,
+            check_contradiction=check_contradiction,
+            fixture=self,
+        )
+
+    def containing(self, expected: str, threshold: float | None = None) -> Any:
+        """Create a matcher verifying passage-level semantic containment."""
+        from pytest_semantic_assert.matchers import ContainsMatcher
+
+        return ContainsMatcher(expected, threshold=threshold, fixture=self)
+
+    def entailing(self, hypothesis: str, threshold: float = 0.70) -> Any:
+        """Create a matcher verifying local NLI entailment."""
+        from pytest_semantic_assert.matchers import EntailsMatcher
+
+        return EntailsMatcher(hypothesis, threshold=threshold, fixture=self)
+
+    def holding(
+        self,
+        claim: str,
+        *,
+        context: Any = None,
+        threshold: float = 0.80,
+    ) -> Any:
+        """Create a matcher verifying a System One (Jev) boolean claim."""
+        from pytest_semantic_assert.matchers import HoldsMatcher
+
+        return HoldsMatcher(claim, context=context, threshold=threshold, fixture=self)
+
+    def any_of(self, expected_list: list[str], threshold: float | None = None) -> Any:
+        """Create a matcher verifying similarity to at least one candidate string."""
+        from pytest_semantic_assert.matchers import AnyOfMatcher
+
+        return AnyOfMatcher(expected_list, threshold=threshold, fixture=self)
+
+    def assert_json(
+        self,
+        actual: Any,
+        expected: Any,
+        *,
+        threshold: float | None = None,
+        semantic_keys: set[str] | list[str] | None = None,
+    ) -> None:
+        """Recursively assert structured JSON/dict payloads with mixed exact & semantic fields."""
+        from pytest_semantic_assert.matchers import assert_semantic_json
+
+        assert_semantic_json(
+            actual,
+            expected,
+            threshold=threshold,
+            semantic_keys=semantic_keys,
+            fixture=self,
+        )
+
+    def assert_trajectory(
+        self,
+        trajectory: Any,
+        *,
+        required_tools: list[str] | None = None,
+        forbidden_tools: list[str] | None = None,
+        expected_order: list[str] | None = None,
+        order_mode: str = "in_order",
+        max_steps: int | None = None,
+        max_repeated_tool_calls: int | None = None,
+        arg_matchers: dict[str, dict[str, Any]] | None = None,
+        final_output: str | None = None,
+        grounded_in_tool_outputs: bool = False,
+        grounding_mode: str = "local",
+        grounding_threshold: float = 0.70,
+    ) -> Any:
+        """Assert deterministic and semantic behavioral invariants on an AI agent trajectory."""
+        from pytest_semantic_assert.agent import assert_trajectory as _assert_trajectory
+
+        return _assert_trajectory(
+            trajectory,
+            required_tools=required_tools,
+            forbidden_tools=forbidden_tools,
+            expected_order=expected_order,
+            order_mode=order_mode,
+            max_steps=max_steps,
+            max_repeated_tool_calls=max_repeated_tool_calls,
+            arg_matchers=arg_matchers,
+            final_output=final_output,
+            grounded_in_tool_outputs=grounded_in_tool_outputs,
+            grounding_mode=grounding_mode,
+            grounding_threshold=grounding_threshold,
+            semantic_fixture=self,
+        )
+
 
 @pytest.fixture
 def semantic(request: pytest.FixtureRequest) -> SemanticFixture:
@@ -726,12 +829,95 @@ def semantic(request: pytest.FixtureRequest) -> SemanticFixture:
     )
 
 
+def pytest_assertrepr_compare(
+    config: pytest.Config,
+    op: str,
+    left: object,
+    right: object,
+) -> list[str] | None:
+    """Provide rich pytest assertion diffs for SemanticMatcher comparisons."""
+    from pytest_semantic_assert.matchers import SemanticMatcher
+
+    if op in ("==", "!="):
+        if isinstance(right, SemanticMatcher):
+            return right.explain_mismatch()
+        if isinstance(left, SemanticMatcher):
+            return left.explain_mismatch()
+    return None
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_pyfunc_call(pyfuncitem: pytest.Function) -> bool | None:
+    """Execute tests decorated with @pytest.mark.semantic_trials across k stochastic trials."""
+    marker = pyfuncitem.get_closest_marker("semantic_trials")
+    if marker is None:
+        return None
+
+    import inspect
+
+    from pytest_semantic_assert.reporting import AssertionRecord
+    from pytest_semantic_assert.trials import run_trials
+
+    k = int(marker.kwargs.get("k", marker.args[0] if marker.args else 3))
+    min_pass_rate = marker.kwargs.get("min_pass_rate", None)
+    mode = str(marker.kwargs.get("mode", "pass_rate"))
+
+    testfunction = pyfuncitem.obj
+    funcargs = pyfuncitem.funcargs
+    testargs = {arg: funcargs[arg] for arg in pyfuncitem._fixtureinfo.argnames if arg in funcargs}
+
+    # Invoke via run_trials (handles both sync and async test functions)
+    if inspect.iscoroutinefunction(testfunction):
+        summary = run_trials(
+            testfunction,
+            k=k,
+            min_pass_rate=min_pass_rate,
+            mode=mode,
+            kwargs=testargs,
+        )
+    else:
+        summary = run_trials(
+            testfunction,
+            k=k,
+            min_pass_rate=min_pass_rate,
+            mode=mode,
+            kwargs=testargs,
+        )
+
+    reporter = get_reporter(pyfuncitem.config)
+    reporter.record(
+        AssertionRecord(
+            test_id=pyfuncitem.nodeid,
+            assertion_type="semantic_trials",
+            tier="deterministic",
+            passed=summary.passed,
+            score=summary.pass_rate,
+            threshold=summary.min_pass_rate if summary.min_pass_rate is not None else 1.0,
+            model=f"trials:{summary.mode}",
+            latency_ms=summary.latency_ms,
+            details={
+                "k": summary.k,
+                "passes": summary.passes,
+                "failures": summary.failures,
+                "pass_at_k": summary.pass_at_k,
+                "pass_pow_k": summary.pass_pow_k,
+            },
+        )
+    )
+    return True
+
+
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
-    """Export JSON telemetry report at session end when configured."""
+    """Export JSON telemetry report and enforce suite-wide --semantic-min-pass-rate gate."""
     cfg = get_config(session.config)
     reporter = get_reporter(session.config)
     if cfg.json_report_path:
         reporter.write_json_report(cfg.json_report_path)
+
+    if cfg.min_pass_rate is not None:
+        stats = reporter.summary()
+        if stats["total_assertions"] > 0 and stats["pass_rate"] < cfg.min_pass_rate:
+            session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
 def pytest_terminal_summary(

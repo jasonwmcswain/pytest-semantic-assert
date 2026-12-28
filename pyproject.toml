@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pytest-semantic-assert"
-version = "0.3.0"
+version = "0.4.0"
 description = "Pytest plugin for semantic and agentic LLM output assertions — local embeddings/NLI, Jev System One, and LLM System Two."
 readme = "README.md"
 license = {text = "MIT"}
